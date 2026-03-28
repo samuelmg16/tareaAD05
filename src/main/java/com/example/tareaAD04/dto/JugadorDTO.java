@@ -14,4 +14,5 @@ public class JugadorDTO {
     private String username;
     private String rango;
     private String mainCharacter;
+    private String rutaFoto;
 }

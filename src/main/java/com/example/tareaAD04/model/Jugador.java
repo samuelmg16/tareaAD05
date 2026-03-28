@@ -21,10 +21,12 @@ public class Jugador {
     private String username;
     private String rango;
     private String mainCharacter;
+    private String rutaFoto;  // Nombre UUID del fichero de imagen en el servidor
 
-    public Jugador(String username, String rango, String mainCharacter) {
+    public Jugador(String username, String rango, String mainCharacter, String rutaFoto) {
         this.username = username;
         this.rango = rango;
         this.mainCharacter = mainCharacter;
+        this.rutaFoto = rutaFoto;
     }
 }

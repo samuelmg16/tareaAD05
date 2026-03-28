@@ -5,10 +5,12 @@ import com.example.tareaAD04.dto.JugadorDTO;
 import com.example.tareaAD04.dto.UpdateJugadorDTO;
 import com.example.tareaAD04.model.Jugador;
 import com.example.tareaAD04.services.JugadorService;
+import com.example.tareaAD04.services.StorageService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.Resource;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,6 +22,9 @@ public class JugadorController {
 
     @Autowired
     JugadorService jugadorService;
+
+    @Autowired
+    private StorageService storageService;
 
     @GetMapping
     public ResponseEntity<List<JugadorDTO>> getAllJugadores() {
@@ -86,5 +91,55 @@ public class JugadorController {
         }
 
         return ResponseEntity.notFound().build();
+    }
+
+    // POST /tekken/jugadores/{id}/foto
+    // En Postman: Body → form-data → key="file" (tipo File)
+    @PostMapping("/{id}/foto")
+    public ResponseEntity<JugadorDTO> subirFoto(
+            @PathVariable String id,
+            @RequestParam("file") MultipartFile foto) {
+        return jugadorService.findById(id).map(jugador -> {
+            // Si ya tenía foto, borrar la anterior del disco
+            if (jugador.getRutaFoto() != null) {
+                storageService.borrar(jugador.getRutaFoto());
+            }
+            String nombreGuardado = storageService.guardar(foto);
+            // Actualizamos el nombre del fichero en la BD
+            return ResponseEntity.ok(jugadorService.convertToDTO(jugadorService.actualizarFoto(id, nombreGuardado).get()));
+        }).orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    // GET /tekken/jugadores/{id}/foto
+    // Content-Disposition: inline → el navegador muestra la imagen directamente
+    @GetMapping("/{id}/foto")
+    public ResponseEntity<Resource> getFoto(@PathVariable String id) {
+        return jugadorService.findById(id)
+                .filter(e -> e.getRutaFoto() != null)
+                .map(e -> {
+                    Resource recurso = storageService.cargar(e.getRutaFoto());
+                    // Detectamos el MediaType a partir del nombre del fichero
+                    MediaType mediaType = MediaTypeFactory.getMediaType(recurso)
+                            .orElse(MediaType.APPLICATION_OCTET_STREAM);
+                    return ResponseEntity.ok()
+                            .header(HttpHeaders.CONTENT_DISPOSITION,
+                                    "inline; filename=\"" + recurso.getFilename() + "\"")
+                            .contentType(mediaType)
+                            .body(recurso);
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    // DELETE /tekken/jugadores/{id}/foto
+    @DeleteMapping("/{id}/foto")
+    public ResponseEntity<Void> deleteFoto(@PathVariable String id) {
+        return jugadorService.findById(id)
+                .filter(e -> e.getRutaFoto() != null)
+                .map(e -> {
+                    storageService.borrar(e.getRutaFoto());
+                    jugadorService.actualizarFoto(id, null);
+                    return ResponseEntity.noContent().<Void>build();
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

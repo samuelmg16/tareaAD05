@@ -25,7 +25,7 @@ public class JugadorService {
     public Optional<Jugador> findByUsername(String username) { return jugadorRepository.findByUsernameIgnoreCase(username);}
 
     public Jugador save(CreateJugadorDTO createJugador) {
-        Jugador jugador = new Jugador(createJugador.getUsername(), createJugador.getRango(), createJugador.getMainCharacter());
+        Jugador jugador = new Jugador(createJugador.getUsername(), createJugador.getRango(), createJugador.getMainCharacter(), null);
         return jugadorRepository.save(jugador);
     }
 
@@ -41,7 +41,15 @@ public class JugadorService {
         dto.setUsername(jugador.getUsername());
         dto.setRango(jugador.getRango());
         dto.setMainCharacter(jugador.getMainCharacter());
-
+        dto.setRutaFoto(jugador.getRutaFoto());
         return dto;
+    }
+
+    // Actualiza el campo rutaFoto del empleado (usado por el controlador tras guardar/borrar la foto)
+    public Optional<Jugador> actualizarFoto(String id, String rutaFoto) {
+        return jugadorRepository.findById(id).map(jugador -> {
+            jugador.setRutaFoto(rutaFoto);
+            return jugadorRepository.save(jugador);
+        });
     }
 }
