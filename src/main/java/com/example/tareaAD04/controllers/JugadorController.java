@@ -11,8 +11,10 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -141,5 +143,49 @@ public class JugadorController {
                     return ResponseEntity.noContent().<Void>build();
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/export/json")
+    public ResponseEntity<List<JugadorDTO>> exportAllJugadores() {
+
+        List<JugadorDTO> jugadores = new ArrayList<>();
+
+        jugadorService.findAll().forEach(jugador -> {
+            jugadores.add(jugadorService.convertToDTO(jugador));
+        });
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"jugadores.json\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(jugadores);
+    }
+
+    @PostMapping("/import/json")
+    public ResponseEntity<List<JugadorDTO>> importJugadores(
+            @RequestParam("file") MultipartFile file) {
+
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+
+            List<CreateJugadorDTO> jugadores = Arrays.asList(
+                    mapper.readValue(file.getInputStream(), CreateJugadorDTO[].class)
+            );
+
+            List<JugadorDTO> resultado = new ArrayList<>();
+
+            for (CreateJugadorDTO dto : jugadores) {
+                Optional<Jugador> jugadorOpt = jugadorService.findByUsername(dto.getUsername());
+                if (jugadorOpt.isEmpty()){
+                    Jugador savedjugador = jugadorService.save(dto);
+                    resultado.add(jugadorService.convertToDTO(savedjugador));
+                }
+            }
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(resultado);
+
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
     }
 }
